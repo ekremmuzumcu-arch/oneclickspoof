@@ -13,11 +13,13 @@
 
 #include <windows.h>
 #include <winternl.h>
+#include <psapi.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 #pragma comment(lib, "advapi32.lib")
 #pragma comment(lib, "ntdll.lib")
+#pragma comment(lib, "psapi.lib")
 
 /* ================================================================== */
 /*  MSI AFTERBURNER RTCore64 DRIVER DEFINITIONS                       */
@@ -362,65 +364,19 @@ static BOOL Intel_UnmapPhysical(ULONG64 virtAddr, ULONG64 sectionHandle)
 /*  KERNEL BASE FINDER                                                */
 /* ================================================================== */
 
-typedef NTSTATUS(NTAPI *pNtQuerySystemInformation)(ULONG, PVOID, ULONG, PULONG);
-
 static ULONG64 GetKernelBase(void)
 {
-    pNtQuerySystemInformation NtQSI;
-    PVOID buffer;
-    ULONG size = 0;
-    ULONG64 base = 0;
+    LPVOID drivers[1024];
+    DWORD needed;
 
-    NTSTATUS status;
-
-    NtQSI = (pNtQuerySystemInformation)GetProcAddress(
-        GetModuleHandleA("ntdll.dll"), "NtQuerySystemInformation");
-    if (!NtQSI) {
-        printf("[DEBUG] NtQuerySystemInformation bulunamadi\n");
-        return 0;
-    }
-
-    /* SystemModuleInformation = 11 */
-    status = NtQSI(11, NULL, 0, &size);
-    printf("[DEBUG] NtQSI first call: status=0x%08X, size=%lu\n", (unsigned int)status, size);
-    if (size == 0) return 0;
-
-    buffer = malloc(size);
-    if (!buffer) return 0;
-
-    status = NtQSI(11, buffer, size, &size);
-    printf("[DEBUG] NtQSI second call: status=0x%08X, size=%lu\n", (unsigned int)status, size);
-
-    if (status == 0) {
-        typedef struct {
-            HANDLE Section;
-            PVOID MappedBase;
-            PVOID ImageBase;
-            ULONG ImageSize;
-            ULONG Flags;
-            USHORT LoadOrderIndex;
-            USHORT InitOrderIndex;
-            USHORT LoadCount;
-            USHORT OffsetToFileName;
-            UCHAR FullPathName[256];
-        } RTL_PROCESS_MODULE_INFORMATION;
-
-        typedef struct {
-            ULONG NumberOfModules;
-            RTL_PROCESS_MODULE_INFORMATION Modules[1];
-        } RTL_PROCESS_MODULES;
-
-        RTL_PROCESS_MODULES *info = (RTL_PROCESS_MODULES *)buffer;
-        printf("[DEBUG] NumberOfModules=%lu\n", info->NumberOfModules);
-        if (info->NumberOfModules > 0) {
-            base = (ULONG64)info->Modules[0].ImageBase;
-            printf("[DEBUG] First module: %s base=0x%llX\n",
-                   info->Modules[0].FullPathName, base);
+    if (EnumDeviceDrivers(drivers, sizeof(drivers), &needed)) {
+        if (needed >= sizeof(LPVOID) && drivers[0] != NULL) {
+            printf("[+] Kernel base: 0x%p\n", drivers[0]);
+            return (ULONG64)drivers[0];
         }
     }
-
-    free(buffer);
-    return base;
+    printf("[!] EnumDeviceDrivers failed: %lu\n", GetLastError());
+    return 0;
 }
 
 /* ================================================================== */
