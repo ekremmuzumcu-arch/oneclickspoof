@@ -20,6 +20,10 @@
 
 #pragma warning(disable: 4100 4152 4201)
 
+#ifndef IOCTL_SMART_RCV_DRIVE_DATA
+#define IOCTL_SMART_RCV_DRIVE_DATA  0x0007C088
+#endif
+
 #define TAG          'HWSP'
 #define SERIAL_LEN   20
 #define MAX_DISKS    16
@@ -414,7 +418,7 @@ static NTSTATUS VolCompletion(PDEVICE_OBJECT DevObj, PIRP Irp, PVOID Ctx)
         return STATUS_CONTINUE_COMPLETION;
     }
 
-    IoQueueWorkItem(ctx->WorkItem, VolCompletionWorker, DelayedWorkItem, ctx);
+    IoQueueWorkItem(ctx->WorkItem, VolCompletionWorker, DelayedWorkQueue, ctx);
     return STATUS_MORE_PROCESSING_REQUIRED;
 }
 
@@ -490,7 +494,7 @@ static NTSTATUS DiskCompletion(PDEVICE_OBJECT DevObj, PIRP Irp, PVOID Ctx)
         return STATUS_CONTINUE_COMPLETION;
     }
 
-    IoQueueWorkItem(ctx->WorkItem, DiskCompletionWorker, DelayedWorkItem, ctx);
+    IoQueueWorkItem(ctx->WorkItem, DiskCompletionWorker, DelayedWorkQueue, ctx);
     return STATUS_MORE_PROCESSING_REQUIRED;
 }
 
@@ -517,7 +521,7 @@ static NTSTATUS DispatchDeviceControl(PDEVICE_OBJECT DevObj, PIRP Irp)
                 goto passthrough;
         }
 
-        ctx = (PCOMPLETION_CTX)ExAllocatePoolWithTag(NonPagedPool, sizeof(COMPLETION_CTX), TAG);
+        ctx = (PCOMPLETION_CTX)ExAllocatePool2(POOL_FLAG_NON_PAGED, sizeof(COMPLETION_CTX), TAG);
         if (!ctx) goto passthrough;
 
         ctx->WorkItem     = NULL;
@@ -553,7 +557,7 @@ static NTSTATUS DispatchQueryVolume(PDEVICE_OBJECT DevObj, PIRP Irp)
     if (!ext->Attached) goto fail;
 
     if (sp->Parameters.QueryVolume.FsInformationClass == FileFsVolumeInformation) {
-        ctx = (PVOL_COMPLETION_CTX)ExAllocatePoolWithTag(NonPagedPool,
+        ctx = (PVOL_COMPLETION_CTX)ExAllocatePool2(POOL_FLAG_NON_PAGED,
                 sizeof(VOL_COMPLETION_CTX), TAG);
         if (ctx) {
             ctx->WorkItem     = NULL;
