@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul 2>&1
-title HWID Checker — cut by lil bro
+title HWID Checker - cut by lil bro
 color 0A
 
 echo.

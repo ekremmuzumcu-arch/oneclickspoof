@@ -1,4 +1,4 @@
-# kill_vanguard.ps1 — Vanguard full removal
+# kill_vanguard.ps1 - Vanguard full removal
 # cut by lil bro
 # stops all services, kills processes, removes driver + files
 
@@ -26,7 +26,7 @@ sc.exe stop vgc 2>$null | Out-Null
 sc.exe config vgc start= disabled 2>$null | Out-Null
 Write-Host "  [+] vgc servisi durduruldu + devre disi" -ForegroundColor Green
 
-# 3. stop vgk driver (Vanguard kernel driver — ring-0)
+# 3. stop vgk driver (Vanguard kernel driver - ring-0)
 Write-Host "  [*] vgk kernel driver durduruluyor..."
 sc.exe stop vgk 2>$null | Out-Null
 # vgk is a boot driver, disable it
@@ -58,7 +58,7 @@ $vanguardPaths = @(
 )
 foreach ($vp in $vanguardPaths) {
     if (Test-Path $vp) {
-        # take ownership first — vanguard protects its folder
+        # take ownership first - vanguard protects its folder
         takeown /f "$vp" /r /d y 2>$null | Out-Null
         icacls "$vp" /grant "$($env:USERNAME):F" /t /c 2>$null | Out-Null
         Remove-Item -Path $vp -Recurse -Force -ErrorAction SilentlyContinue
@@ -122,9 +122,9 @@ $vgkLoaded = & fltmc 2>&1 | Select-String "vgk"
 if (-not $vgcExists -and -not $vgkExists -and -not $vgkLoaded) {
     Write-Host "  [+] VANGUARD TAMAMEN KALDIRILDI" -ForegroundColor Green
 } else {
-    if ($vgcExists) { Write-Host "  [!] vgc servisi hala var — restart sonrasi silinecek" -ForegroundColor Yellow }
-    if ($vgkExists) { Write-Host "  [!] vgk servisi hala var — restart sonrasi silinecek" -ForegroundColor Yellow }
-    if ($vgkLoaded) { Write-Host "  [!] vgk driver hala yuklu — restart gerekli" -ForegroundColor Yellow }
+    if ($vgcExists) { Write-Host "  [!] vgc servisi hala var - restart sonrasi silinecek" -ForegroundColor Yellow }
+    if ($vgkExists) { Write-Host "  [!] vgk servisi hala var - restart sonrasi silinecek" -ForegroundColor Yellow }
+    if ($vgkLoaded) { Write-Host "  [!] vgk driver hala yuklu - restart gerekli" -ForegroundColor Yellow }
     Write-Host "  [*] Restart sonrasi tamamen temizlenecek" -ForegroundColor Yellow
 }
 

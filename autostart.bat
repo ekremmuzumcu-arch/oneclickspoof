@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul 2>&1
-title HWID Spoofer Autostart Setup — cut by lil bro
+title HWID Spoofer Autostart Setup - cut by lil bro
 color 0A
 
 echo.
@@ -13,7 +13,7 @@ echo.
 :: admin check
 net session >nul 2>&1
 if %errorlevel% neq 0 (
-    echo   [X] ADMIN DEGIL — sag tikla "Yonetici olarak calistir"
+    echo   [X] ADMIN DEGIL - sag tikla "Yonetici olarak calistir"
     pause
     exit /b 1
 )
@@ -35,7 +35,7 @@ echo ) >> "%SPOOF_DIR%boot_spoof.bat"
 :: remove old task if exists
 schtasks /delete /tn "HwidSpoofBoot" /f >nul 2>&1
 
-:: create scheduled task — runs at startup, BEFORE user logon, as SYSTEM
+:: create scheduled task - runs at startup, BEFORE user logon, as SYSTEM
 :: delay 0 seconds, highest privileges, runs before Vanguard service starts
 schtasks /create /tn "HwidSpoofBoot" /tr "\"%SPOOF_DIR%boot_spoof.bat\"" /sc onstart /ru SYSTEM /rl HIGHEST /delay 0000:00 /f
 

@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul 2>&1
-title HWID Spoofer — cut by lil bro
+title HWID Spoofer - cut by lil bro
 color 0C
 
 echo.
@@ -16,7 +16,7 @@ echo.
 :: admin check
 net session >nul 2>&1
 if %errorlevel% neq 0 (
-    echo   [X] ADMIN DEGIL — sag tikla "Yonetici olarak calistir"
+    echo   [X] ADMIN DEGIL - sag tikla "Yonetici olarak calistir"
     pause
     exit /b 1
 )
@@ -25,7 +25,7 @@ echo   [*] Admin OK.
 echo.
 
 :: ============================================
-:: STEP 0 — VANGUARD KILL
+:: STEP 0 - VANGUARD KILL
 :: ============================================
 echo ============================================
 echo   ADIM 0: VANGUARD KALDIRILIYOR...
@@ -34,7 +34,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0kill_vanguard.ps1"
 echo.
 
 :: ============================================
-:: STEP 1 — BACKUP
+:: STEP 1 - BACKUP
 :: ============================================
 echo ============================================
 echo   ADIM 1: YEDEK ALINIYOR...
@@ -43,7 +43,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0backup.ps1"
 echo.
 
 :: ============================================
-:: STEP 2 — KERNEL DRIVER (MANUAL MAP)
+:: STEP 2 - KERNEL DRIVER (MANUAL MAP)
 :: ============================================
 echo ============================================
 echo   ADIM 2: KERNEL DRIVER (MANUAL MAP)...
@@ -55,25 +55,25 @@ if exist "%~dp0mapper.exe" (
             echo   [*] Kernel'a mapleniyor (imzasiz, iz birakmaz^)...
             "%~dp0mapper.exe" "%~dp0hwidspoof.sys"
             if %errorlevel% equ 0 (
-                echo   [+] KERNEL DRIVER AKTIF — servis kaydi yok, disk izi yok
+                echo   [+] KERNEL DRIVER AKTIF - servis kaydi yok, disk izi yok
             ) else (
-                echo   [!] Mapping basarisiz — registry spoof ile devam ediliyor
+                echo   [!] Mapping basarisiz - registry spoof ile devam ediliyor
             )
         ) else (
-            echo   [!] RTCore64.sys bulunamadi — mapper calisamaz
+            echo   [!] RTCore64.sys bulunamadi - mapper calisamaz
             echo   [!] RTCore64.sys dosyasini bu klasore koyun (MSI Afterburner'dan)
         )
     ) else (
-        echo   [!] hwidspoof.sys bulunamadi — once driver.c'yi derleyin
+        echo   [!] hwidspoof.sys bulunamadi - once driver.c'yi derleyin
     )
 ) else (
-    echo   [!] mapper.exe bulunamadi — once mapper.c'yi derleyin
+    echo   [!] mapper.exe bulunamadi - once mapper.c'yi derleyin
     echo   [!] Kernel spoof atlanacak, registry spoof ile devam
 )
 echo.
 
 :: ============================================
-:: STEP 3 — REGISTRY-LEVEL SPOOF (backup layer)
+:: STEP 3 - REGISTRY-LEVEL SPOOF (backup layer)
 :: ============================================
 echo ============================================
 echo   ADIM 3: REGISTRY SPOOF (yedek katman)...
@@ -82,10 +82,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0spoof_all.ps1"
 echo.
 
 :: ============================================
-:: STEP 4 — AMIDEWIN (SMBIOS + TPM)
+:: STEP 4 - AMIDEWIN (SMBIOS + TPM)
 :: ============================================
 echo ============================================
-echo   ADIM 4: AMIDEWIN — SMBIOS
+echo   ADIM 4: AMIDEWIN - SMBIOS
 echo ============================================
 if exist "%~dp0AMIDEWINx64.EXE" (
     echo   [*] AMIDeWin bulundu, SMBIOS spoof basliyor...
@@ -96,7 +96,7 @@ if exist "%~dp0AMIDEWINx64.EXE" (
 )
 
 :: ============================================
-:: STEP 5 — VERIFY
+:: STEP 5 - VERIFY
 :: ============================================
 echo.
 echo ============================================
@@ -108,7 +108,7 @@ sc query vgc >nul 2>&1
 if %errorlevel% neq 0 (
     echo   [+] Vanguard: KALDIRILDI
 ) else (
-    echo   [!] Vanguard: hala var — restart sonrasi temizlenecek
+    echo   [!] Vanguard: hala var - restart sonrasi temizlenecek
 )
 
 :: verify driver
@@ -126,11 +126,11 @@ echo ============================================
 echo.
 echo   SIRA:
 echo   1. Restart et
-echo   2. checker.bat ile kontrol et — hash degismis olmali
+echo   2. checker.bat ile kontrol et - hash degismis olmali
 echo   3. Valorant'i kur (Vanguard yeniden yuklenecek)
 echo   4. Yeni hesapla giris yap
 echo.
-echo   [*] Kernel driver manual map ile yuklendi — Secure Boot/test-signing GEREKMEZ
+echo   [*] Kernel driver manual map ile yuklendi - Secure Boot/test-signing GEREKMEZ
 echo   [*] RTCore64.sys imzali MSI Afterburner driver uzerinden, iz birakmadan
 echo.
 

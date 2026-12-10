@@ -1,5 +1,5 @@
 @echo off
-:: amidewin_spoof.bat — SMBIOS spoofing via AMIDeWin
+:: amidewin_spoof.bat - SMBIOS spoofing via AMIDeWin
 :: cut by lil bro
 :: AMIDEWINx64.EXE bu klasorde olmali
 
@@ -35,7 +35,7 @@ echo   Serial : SPOOF-%SERIAL%
 echo   UUID   : %FUUID%
 echo.
 
-:: BIOS serial (Type 1 — System Serial)
+:: BIOS serial (Type 1 - System Serial)
 echo [*] System Serial Number spoofing...
 "%AMIDE%" /SS "SPOOF-%SERIAL%"
 

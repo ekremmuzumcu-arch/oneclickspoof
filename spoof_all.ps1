@@ -1,4 +1,4 @@
-# spoof_all.ps1 — Full HWID Spoofer (registry-level)
+# spoof_all.ps1 - Full HWID Spoofer (registry-level)
 # cut by lil bro
 # TPM + SMBIOS = AMIDeWin (ayri bat)
 
@@ -74,13 +74,13 @@ foreach ($enumPath in $enumPaths) {
                 Set-ItemProperty -Path $inst.PSPath -Name "FriendlyName" -Value "Standard Disk $spoofDiskSerial" -ErrorAction SilentlyContinue
                 Write-Host "  [+] $($inst.PSPath | Split-Path -Leaf)" -ForegroundColor Green
             } catch {
-                Write-Host "  [-] $($inst.PSPath | Split-Path -Leaf) — erisim engeli" -ForegroundColor DarkGray
+                Write-Host "  [-] $($inst.PSPath | Split-Path -Leaf) - erisim engeli" -ForegroundColor DarkGray
             }
         }
     }
 }
 
-# disk class — hardware IDs
+# disk class - hardware IDs
 $diskClassKey = "HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e967-e325-11ce-bfc1-08002be10318}"
 if (Test-Path $diskClassKey) {
     $subs = Get-ChildItem $diskClassKey -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d+$' }
@@ -92,14 +92,14 @@ if (Test-Path $diskClassKey) {
     Write-Host "  [+] Disk class keys patched" -ForegroundColor Green
 }
 
-# MountedDevices — volume->disk mapping, binary blobs with serial inside
+# MountedDevices - volume->disk mapping, binary blobs with serial inside
 try {
     $mdKey = "HKLM:\SYSTEM\MountedDevices"
     $md = Get-ItemProperty $mdKey -ErrorAction Stop
     $props = $md.PSObject.Properties | Where-Object { $_.Name -like "\DosDevices\*" -or $_.Name -like "\??\Volume*" }
     foreach ($prop in $props) {
         if ($prop.Value -is [byte[]]) {
-            # these contain the disk signature / serial in binary — randomize
+            # these contain the disk signature / serial in binary - randomize
             $newBytes = [byte[]]::new($prop.Value.Length)
             [System.Security.Cryptography.RandomNumberGenerator]::Fill($newBytes)
             # keep the structure prefix (first 4 bytes often = disk signature)
@@ -112,7 +112,7 @@ try {
                     Set-ItemProperty -Path $mdKey -Name $prop.Name -Value $newBytes -ErrorAction Stop
                     Write-Host "  [+] MountedDevices: $($prop.Name)" -ForegroundColor Green
                 } catch {
-                    Write-Host "  [-] MountedDevices: $($prop.Name) — kilitli" -ForegroundColor DarkGray
+                    Write-Host "  [-] MountedDevices: $($prop.Name) - kilitli" -ForegroundColor DarkGray
                 }
             }
         }
@@ -125,7 +125,7 @@ try {
 Write-Host ""
 Write-Host "--- VOLUME SERIAL SPOOF ---" -ForegroundColor Cyan
 
-# Volume serials are in boot sector — need raw disk write or volumeid tool
+# Volume serials are in boot sector - need raw disk write or volumeid tool
 # Using label command changes label not serial; we patch via direct access
 $volumes = Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3'
 foreach ($vol in $volumes) {
@@ -160,12 +160,12 @@ foreach ($vol in $volumes) {
             Write-Host "  [+] $letter (FAT32) serial spoofed" -ForegroundColor Green
         }
         else {
-            Write-Host "  [-] $letter — bilinmeyen dosya sistemi" -ForegroundColor DarkGray
+            Write-Host "  [-] $letter - bilinmeyen dosya sistemi" -ForegroundColor DarkGray
         }
 
         $handle.Close()
     } catch {
-        Write-Host "  [-] $letter — raw erisim basarisiz (normal): $_" -ForegroundColor DarkGray
+        Write-Host "  [-] $letter - raw erisim basarisiz (normal): $_" -ForegroundColor DarkGray
         Write-Host "       Boot volume icin: restart sonrasi uygulanir" -ForegroundColor DarkGray
     }
 }
@@ -206,7 +206,7 @@ try {
             Enable-NetAdapter -Name $nic.Name -Confirm:$false -ErrorAction Stop
             Write-Host "  [+] $($nic.Name) yeniden baslatildi" -ForegroundColor Green
         } catch {
-            Write-Host "  [-] $($nic.Name) — restart basarisiz" -ForegroundColor DarkGray
+            Write-Host "  [-] $($nic.Name) - restart basarisiz" -ForegroundColor DarkGray
         }
     }
 } catch {
@@ -302,14 +302,14 @@ if (Test-Path $dispEnumKey) {
 
                     $tag = $newEdid[$blockStart + 3]
 
-                    # 0xFF = serial string — randomize
+                    # 0xFF = serial string - randomize
                     if ($tag -eq 0xFF) {
                         $serialStr = Random-Serial 13
                         for ($c = 0; $c -lt 13; $c++) {
                             $newEdid[$blockStart + 5 + $c] = [byte][char]$serialStr[$c]
                         }
                     }
-                    # 0xFC = monitor name — keep but slight change
+                    # 0xFC = monitor name - keep but slight change
                     elseif ($tag -eq 0xFC) {
                         $suffix = Random-Serial 2
                         $nameEnd = $blockStart + 5 + 11  # last 2 chars
@@ -335,7 +335,7 @@ if (Test-Path $dispEnumKey) {
 
                 Write-Host "  [+] Monitor EDID patched: $($inst.PSPath | Split-Path -Leaf)" -ForegroundColor Green
             } catch {
-                Write-Host "  [-] $($inst.PSPath | Split-Path -Leaf) — EDID erisim engeli" -ForegroundColor DarkGray
+                Write-Host "  [-] $($inst.PSPath | Split-Path -Leaf) - EDID erisim engeli" -ForegroundColor DarkGray
             }
         }
     }
@@ -357,7 +357,7 @@ if (Test-Path $gpuClassKey) {
 
             # some AC reads these undocumented values
             Set-ItemProperty -Path $sub.PSPath -Name "UserModeDriverGUID" -Value (Random-GUID) -ErrorAction SilentlyContinue
-            Write-Host "  [+] GPU $desc — UserModeDriverGUID spoofed" -ForegroundColor Green
+            Write-Host "  [+] GPU $desc - UserModeDriverGUID spoofed" -ForegroundColor Green
         } catch {}
     }
 }
@@ -365,7 +365,7 @@ if (Test-Path $gpuClassKey) {
 # ==================== 10. RAM SERIAL (limited) ====================
 Write-Host ""
 Write-Host "--- RAM SERIAL ---" -ForegroundColor Cyan
-Write-Host "  [i] RAM seri numaralari SPD chip'te — registry'den degistirilemez." -ForegroundColor DarkGray
+Write-Host "  [i] RAM seri numaralari SPD chip'te - registry'den degistirilemez." -ForegroundColor DarkGray
 Write-Host "  [i] Vanguard genelde RAM serial okumaz, ama WMI cache temizlenecek." -ForegroundColor DarkGray
 
 # clear WMI repository cache (forces re-enumeration)
@@ -384,7 +384,7 @@ Write-Host "--- SPOOF LOG ---" -ForegroundColor Cyan
 
 $logFile = Join-Path $PSScriptRoot "spoofed_values.txt"
 @(
-    "=== SPOOFED VALUES — $(Get-Date) ==="
+    "=== SPOOFED VALUES - $(Get-Date) ==="
     "DiskSerial   = $spoofDiskSerial"
     "MAC          = $spoofMAC"
     "MachineGuid  = $spoofMachineGuid"

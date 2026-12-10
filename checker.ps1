@@ -1,4 +1,4 @@
-# checker.ps1 — Full HWID dump + composite hash
+# checker.ps1 - Full HWID dump + composite hash
 # cut by lil bro
 
 $allSerials = @()
@@ -87,10 +87,10 @@ try {
         $ekInfo = Get-TpmEndorsementKeyInfo -Hash "Sha256" -ErrorAction Stop
         Log "TPM EK Hash (SHA256)" $ekInfo.PublicKeyHash
     } catch {
-        Log "TPM EK Hash" "(erisilemedi — admin gerekli)"
+        Log "TPM EK Hash" "(erisilemedi - admin gerekli)"
     }
 } catch {
-    Write-Host "  [!] TPM bilgisi alinamadi (admin olarak calistirin)"
+    Write-Host "  [!] TPM bilgisi alinamadi (admin olarak calistirin) ..."
 }
 
 # ==================== MONITOR ====================
@@ -121,7 +121,7 @@ try {
         }
     }
 } catch {
-    # fallback — registry EDID
+    # fallback - registry EDID
     Write-Host "  WMI monitor bilgisi yok, registry'den okuyorum..."
     try {
         $dispKey = "HKLM:\SYSTEM\CurrentControlSet\Enum\DISPLAY"

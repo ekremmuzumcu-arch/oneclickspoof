@@ -1,4 +1,4 @@
-# backup.ps1 — Registry backup before spoof
+# backup.ps1 - Registry backup before spoof
 # cut by lil bro
 
 $backupDir = Join-Path $PSScriptRoot "backup_$(Get-Date -Format 'yyyyMMdd_HHmmss')"
