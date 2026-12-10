@@ -371,18 +371,27 @@ static ULONG64 GetKernelBase(void)
     ULONG size = 0;
     ULONG64 base = 0;
 
+    NTSTATUS status;
+
     NtQSI = (pNtQuerySystemInformation)GetProcAddress(
         GetModuleHandleA("ntdll.dll"), "NtQuerySystemInformation");
-    if (!NtQSI) return 0;
+    if (!NtQSI) {
+        printf("[DEBUG] NtQuerySystemInformation bulunamadi\n");
+        return 0;
+    }
 
     /* SystemModuleInformation = 11 */
-    NtQSI(11, NULL, 0, &size);
+    status = NtQSI(11, NULL, 0, &size);
+    printf("[DEBUG] NtQSI first call: status=0x%08X, size=%lu\n", (unsigned int)status, size);
     if (size == 0) return 0;
 
     buffer = malloc(size);
     if (!buffer) return 0;
 
-    if (NtQSI(11, buffer, size, &size) == 0) {
+    status = NtQSI(11, buffer, size, &size);
+    printf("[DEBUG] NtQSI second call: status=0x%08X, size=%lu\n", (unsigned int)status, size);
+
+    if (status == 0) {
         typedef struct {
             HANDLE Section;
             PVOID MappedBase;
@@ -402,8 +411,11 @@ static ULONG64 GetKernelBase(void)
         } RTL_PROCESS_MODULES;
 
         RTL_PROCESS_MODULES *info = (RTL_PROCESS_MODULES *)buffer;
+        printf("[DEBUG] NumberOfModules=%lu\n", info->NumberOfModules);
         if (info->NumberOfModules > 0) {
             base = (ULONG64)info->Modules[0].ImageBase;
+            printf("[DEBUG] First module: %s base=0x%llX\n",
+                   info->Modules[0].FullPathName, base);
         }
     }
 
