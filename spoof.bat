@@ -50,8 +50,8 @@ echo   ADIM 2: KERNEL DRIVER (MANUAL MAP)...
 echo ============================================
 if exist "%~dp0mapper.exe" (
     if exist "%~dp0hwidspoof.sys" (
-        if exist "%~dp0iqvw64e.sys" (
-            echo   [*] mapper.exe + hwidspoof.sys + iqvw64e.sys bulundu
+        if exist "%~dp0RTCore64.sys" (
+            echo   [*] mapper.exe + hwidspoof.sys + RTCore64.sys bulundu
             echo   [*] Kernel'a mapleniyor (imzasiz, iz birakmaz^)...
             "%~dp0mapper.exe" "%~dp0hwidspoof.sys"
             if %errorlevel% equ 0 (
@@ -60,8 +60,8 @@ if exist "%~dp0mapper.exe" (
                 echo   [!] Mapping basarisiz — registry spoof ile devam ediliyor
             )
         ) else (
-            echo   [!] iqvw64e.sys bulunamadi — mapper calisamaz
-            echo   [!] iqvw64e.sys dosyasini bu klasore koyun
+            echo   [!] RTCore64.sys bulunamadi — mapper calisamaz
+            echo   [!] RTCore64.sys dosyasini bu klasore koyun (MSI Afterburner'dan)
         )
     ) else (
         echo   [!] hwidspoof.sys bulunamadi — once driver.c'yi derleyin
@@ -131,7 +131,7 @@ echo   3. Valorant'i kur (Vanguard yeniden yuklenecek)
 echo   4. Yeni hesapla giris yap
 echo.
 echo   [*] Kernel driver manual map ile yuklendi — Secure Boot/test-signing GEREKMEZ
-echo   [*] iqvw64e.sys imzali Intel driver uzerinden, iz birakmadan
+echo   [*] RTCore64.sys imzali MSI Afterburner driver uzerinden, iz birakmadan
 echo.
 
 echo   Simdi restart etmek ister misiniz?
