@@ -1,14 +1,15 @@
 /*
- * hwid_spoof.c — Comprehensive Kernel HWID Spoofer
+ * hwid_spoof.c -- Comprehensive Kernel HWID Spoofer
  * cut by lil bro
  *
- * 1. Disk lower filter  — IOCTL_STORAGE_QUERY_PROPERTY, ATA IDENTIFY, SMART
- * 2. SMBIOS patcher     — patches raw SMBIOS tables in physical memory
- * 3. Volume serial       — intercepts FileFsVolumeInformation
- * 4. Registry callback   — intercepts serial-related registry reads
+ * 1. Disk lower filter  -- IOCTL_STORAGE_QUERY_PROPERTY, ATA IDENTIFY, SMART
+ * 2. SMBIOS patcher     -- patches Type 1/2/3 + Type 17 (RAM) in physical memory
+ * 3. MAC spoofer        -- writes spoofed MAC to NIC registry keys from kernel
+ * 4. Volume serial      -- intercepts FileFsVolumeInformation
+ * 5. Registry callback  -- intercepts serial-related registry reads
  *
  * Build with WDK:
- *   cl /kernel /W4 /GS- /Gz /O2 driver.c /Fe:hwidspoof.sys
+ *   cl /kernel /W4 /GS- /Gz /O2 /D_AMD64_ /DAMD64 driver.c /Fe:hwidspoof.sys
  *      /link /DRIVER /SUBSYSTEM:NATIVE /ENTRY:DriverEntry
  *      ntoskrnl.lib hal.lib
  */
@@ -27,6 +28,7 @@
 #define TAG          'HWSP'
 #define SERIAL_LEN   20
 #define MAX_DISKS    16
+#define MAX_NICS     8
 #define UUID_LEN     16
 
 /* ================================================================== */
@@ -51,6 +53,8 @@ static CHAR    g_DiskSerials[MAX_DISKS][SERIAL_LEN + 1];
 static CHAR    g_SystemSerial[SERIAL_LEN + 1];
 static CHAR    g_BoardSerial[SERIAL_LEN + 1];
 static CHAR    g_ChassisSerial[SERIAL_LEN + 1];
+static CHAR    g_RamSerial[SERIAL_LEN + 1];
+static UCHAR   g_SpoofMAC[MAX_NICS][6];
 static UCHAR   g_SpoofUUID[UUID_LEN];
 static ULONG   g_VolumeSerial   = 0;
 static ULONG   g_Seed           = 0;
@@ -98,6 +102,15 @@ static VOID InitAllSerials(VOID)
     GenSerial(0x100, g_SystemSerial,  SERIAL_LEN);
     GenSerial(0x200, g_BoardSerial,   SERIAL_LEN);
     GenSerial(0x300, g_ChassisSerial, SERIAL_LEN);
+    GenSerial(0x400, g_RamSerial,     SERIAL_LEN);
+
+    /* random MACs (locally administered, unicast) */
+    for (i = 0; i < MAX_NICS; i++) {
+        s = g_Seed ^ ((i + 0x500) * 2654435761u);
+        for (ULONG j = 0; j < 6; j++)
+            g_SpoofMAC[i][j] = (UCHAR)(Rng(&s) & 0xFF);
+        g_SpoofMAC[i][0] = (g_SpoofMAC[i][0] & 0xFE) | 0x02;
+    }
 
     /* random UUID */
     s = g_Seed ^ 0x55AA55AA;
@@ -311,6 +324,21 @@ static VOID PatchSmbiosTables(VOID)
             }
             break;
 
+        case 17: /* Memory Device (RAM) */
+            /* offset 0x10 (16) = Serial Number string index */
+            if (hdr->Length > 0x10 && cur[0x10] != 0) {
+                PatchSmbiosString(cur, hdr->Length, cur[0x10], g_RamSerial);
+            }
+            /* offset 0x11 (17) = Asset Tag */
+            if (hdr->Length > 0x11 && cur[0x11] != 0) {
+                PatchSmbiosString(cur, hdr->Length, cur[0x11], g_RamSerial);
+            }
+            /* offset 0x12 (18) = Part Number */
+            if (hdr->Length > 0x12 && cur[0x12] != 0) {
+                PatchSmbiosString(cur, hdr->Length, cur[0x12], "SPOOF-DDR5");
+            }
+            break;
+
         case 127: /* End-of-table */
             goto done;
         }
@@ -333,7 +361,65 @@ done:
 }
 
 /* ================================================================== */
-/*  PART 3 — REGISTRY CALLBACK (intercept serial reads)              */
+/*  PART 3 -- MAC ADDRESS SPOOF (kernel registry write)              */
+/* ================================================================== */
+
+static VOID SpoofMacAddresses(VOID)
+{
+    UNICODE_STRING nicBasePath;
+    OBJECT_ATTRIBUTES oa;
+    HANDLE hBase = NULL, hSub = NULL;
+    NTSTATUS status;
+    ULONG i, resultLen;
+    WCHAR subName[8];
+    UNICODE_STRING subStr, valName;
+    KEY_BASIC_INFORMATION *keyInfo;
+    UCHAR infoBuf[256];
+    WCHAR macStr[13];
+    ULONG nicIdx = 0;
+
+    RtlInitUnicodeString(&nicBasePath,
+        L"\\Registry\\Machine\\SYSTEM\\CurrentControlSet\\Control\\Class"
+        L"\\{4D36E972-E325-11CE-BFC1-08002BE10318}");
+
+    InitializeObjectAttributes(&oa, &nicBasePath, OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, NULL, NULL);
+    status = ZwOpenKey(&hBase, KEY_READ, &oa);
+    if (!NT_SUCCESS(status)) return;
+
+    for (i = 0; i < 64 && nicIdx < MAX_NICS; i++) {
+        keyInfo = (KEY_BASIC_INFORMATION *)infoBuf;
+        status = ZwEnumerateKey(hBase, i, KeyBasicInformation, keyInfo, sizeof(infoBuf), &resultLen);
+        if (!NT_SUCCESS(status)) break;
+
+        /* only numeric subkeys (0000, 0001, ...) */
+        if (keyInfo->NameLength < 2 || keyInfo->NameLength > 8) continue;
+        if (keyInfo->Name[0] < L'0' || keyInfo->Name[0] > L'9') continue;
+
+        RtlCopyMemory(subName, keyInfo->Name, keyInfo->NameLength);
+        subName[keyInfo->NameLength / sizeof(WCHAR)] = L'\0';
+        RtlInitUnicodeString(&subStr, subName);
+
+        InitializeObjectAttributes(&oa, &subStr, OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, hBase, NULL);
+        status = ZwOpenKey(&hSub, KEY_SET_VALUE, &oa);
+        if (!NT_SUCCESS(status)) continue;
+
+        /* write spoofed MAC as "XXXXXXXXXXXX" (12 hex chars, no colons) */
+        RtlStringCbPrintfW(macStr, sizeof(macStr), L"%02X%02X%02X%02X%02X%02X",
+            g_SpoofMAC[nicIdx][0], g_SpoofMAC[nicIdx][1], g_SpoofMAC[nicIdx][2],
+            g_SpoofMAC[nicIdx][3], g_SpoofMAC[nicIdx][4], g_SpoofMAC[nicIdx][5]);
+
+        RtlInitUnicodeString(&valName, L"NetworkAddress");
+        ZwSetValueKey(hSub, &valName, 0, REG_SZ, macStr, 13 * sizeof(WCHAR));
+
+        ZwClose(hSub);
+        nicIdx++;
+    }
+
+    ZwClose(hBase);
+}
+
+/* ================================================================== */
+/*  PART 4 -- REGISTRY CALLBACK (intercept serial reads)             */
 /* ================================================================== */
 
 static NTSTATUS RegNotifyCallback(
@@ -367,7 +453,7 @@ static NTSTATUS RegNotifyCallback(
 }
 
 /* ================================================================== */
-/*  PART 4 — VOLUME SERIAL INTERCEPTION                              */
+/*  PART 5 -- VOLUME SERIAL INTERCEPTION                             */
 /* ================================================================== */
 
 /*
@@ -672,8 +758,11 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DrvObj, PUNICODE_STRING RegPath)
     /* init spoofed serials */
     InitAllSerials();
 
-    /* patch SMBIOS in physical memory — before anything reads it */
+    /* patch SMBIOS in physical memory -- before anything reads it */
     PatchSmbiosTables();
+
+    /* spoof MAC addresses via registry (kernel-level write) */
+    SpoofMacAddresses();
 
     /* set up IRP dispatch */
     for (i = 0; i <= IRP_MJ_MAXIMUM_FUNCTION; i++)

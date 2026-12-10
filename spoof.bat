@@ -9,8 +9,12 @@ echo   ONE-CLICK HWID SPOOFER
 echo   cut by lil bro
 echo ================================================================
 echo.
-echo   [!] ADMIN OLARAK CALISTIRIN
-echo   [!] TPM icin AMIDeWin bu klasorde olmali
+echo   SSD Serial    = Registry spoof
+echo   SMBIOS/UUID   = Kernel driver (fiziksel bellek patch)
+echo   Volume Serial = Kernel driver (IRP intercept)
+echo   Disk IOCTL    = Kernel driver (STORAGE_QUERY_PROPERTY)
+echo   MAC/WinID/EDID = Registry spoof
+echo   TPM           = AMIDeWin
 echo.
 
 :: admin check
@@ -20,7 +24,6 @@ if %errorlevel% neq 0 (
     pause
     exit /b 1
 )
-
 echo   [*] Admin OK.
 echo.
 
@@ -43,41 +46,65 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0backup.ps1"
 echo.
 
 :: ============================================
-:: STEP 2 - KERNEL DRIVER (MANUAL MAP)
+:: STEP 2 - KERNEL DRIVER (sc create)
 :: ============================================
 echo ============================================
-echo   ADIM 2: KERNEL DRIVER (MANUAL MAP)...
+echo   ADIM 2: KERNEL DRIVER YUKLENIYOR...
 echo ============================================
-if exist "%~dp0mapper.exe" (
-    if exist "%~dp0hwidspoof.sys" (
-        if exist "%~dp0RTCore64.sys" (
-            echo   [*] mapper.exe + hwidspoof.sys + RTCore64.sys bulundu
-            echo   [*] Kernel'a mapleniyor (imzasiz, iz birakmaz^)...
-            "%~dp0mapper.exe" "%~dp0hwidspoof.sys"
-            if %errorlevel% equ 0 (
-                echo   [+] KERNEL DRIVER AKTIF - servis kaydi yok, disk izi yok
-            ) else (
-                echo   [!] Mapping basarisiz - registry spoof ile devam ediliyor
-            )
-        ) else (
-            echo   [!] RTCore64.sys bulunamadi - mapper calisamaz
-            echo   [!] RTCore64.sys dosyasini bu klasore koyun (MSI Afterburner'dan)
-        )
-    ) else (
-        echo   [!] hwidspoof.sys bulunamadi - once driver.c'yi derleyin
-    )
-) else (
-    echo   [!] mapper.exe bulunamadi - once mapper.c'yi derleyin
+
+if not exist "%~dp0hwidspoof.sys" (
+    echo   [!] hwidspoof.sys bulunamadi - once driver.c'yi derleyin
     echo   [!] Kernel spoof atlanacak, registry spoof ile devam
+    goto :skip_driver
 )
+
+:: driver'i system32\drivers'a kopyala
+echo   [*] Driver kopyalaniyor...
+copy /Y "%~dp0hwidspoof.sys" "%SystemRoot%\System32\drivers\hwidspoof.sys" >nul 2>&1
+if %errorlevel% neq 0 (
+    echo   [!] Driver kopyalanamadi
+    goto :skip_driver
+)
+
+:: mevcut servisi kaldir (varsa)
+sc stop HwidSpoof >nul 2>&1
+sc delete HwidSpoof >nul 2>&1
+timeout /t 1 /nobreak >nul
+
+:: servis olustur ve baslat
+echo   [*] Servis olusturuluyor...
+sc create HwidSpoof type= kernel start= demand binPath= "%SystemRoot%\System32\drivers\hwidspoof.sys" >nul 2>&1
+if %errorlevel% neq 0 (
+    echo   [!] Servis olusturulamadi
+    goto :skip_driver
+)
+
+echo   [*] Driver baslatiliyor...
+sc start HwidSpoof >nul 2>&1
+if %errorlevel% equ 0 (
+    echo   [+] KERNEL DRIVER AKTIF
+    echo   [+] SMBIOS/UUID/Volume Serial/Disk IOCTL kernel seviyede spoof edildi
+) else (
+    echo   [!] Driver baslatilamadi (DSE aktif olabilir)
+    echo.
+    echo   DSE kapatmak icin (admin CMD):
+    echo     bcdedit /set nointegritychecks on
+    echo     restart et, sonra tekrar calistir
+    echo.
+    echo   [*] Registry spoof ile devam ediliyor...
+    sc delete HwidSpoof >nul 2>&1
+)
+
+:skip_driver
 echo.
 
 :: ============================================
-:: STEP 3 - REGISTRY-LEVEL SPOOF (backup layer)
+:: STEP 3 - REGISTRY SPOOF (SSD + MAC + WinID + EDID)
 :: ============================================
 echo ============================================
-echo   ADIM 3: REGISTRY SPOOF (yedek katman)...
+echo   ADIM 3: REGISTRY SPOOF...
 echo ============================================
+echo   [*] SSD serial, MAC, Windows IDs, Monitor EDID...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0spoof_all.ps1"
 echo.
 
@@ -85,14 +112,14 @@ echo.
 :: STEP 4 - AMIDEWIN (SMBIOS + TPM)
 :: ============================================
 echo ============================================
-echo   ADIM 4: AMIDEWIN - SMBIOS
+echo   ADIM 4: AMIDEWIN - TPM + SMBIOS
 echo ============================================
 if exist "%~dp0AMIDEWINx64.EXE" (
-    echo   [*] AMIDeWin bulundu, SMBIOS spoof basliyor...
+    echo   [*] AMIDeWin bulundu, TPM/SMBIOS spoof basliyor...
     call "%~dp0amidewin_spoof.bat"
 ) else (
     echo   [!] AMIDEWINx64.EXE bulunamadi.
-    echo   [!] SMBIOS icin AMIDeWin'i bu klasore koyun.
+    echo   [!] TPM icin AMIDeWin'i bu klasore koyun.
 )
 
 :: ============================================
@@ -114,12 +141,14 @@ if %errorlevel% neq 0 (
 :: verify driver
 sc query HwidSpoof >nul 2>&1
 if %errorlevel% equ 0 (
-    echo   [+] Kernel Driver: KURULU
+    echo   [+] Kernel Driver: AKTIF (SMBIOS+UUID+Volume+Disk)
 ) else (
-    echo   [-] Kernel Driver: kurulu degil
+    echo   [-] Kernel Driver: yuklenmedi (registry spoof aktif)
 )
 
+echo   [+] Registry Spoof: SSD + MAC + WinID + EDID
 echo.
+
 echo ============================================
 echo   TAMAMLANDI
 echo ============================================
@@ -130,8 +159,10 @@ echo   2. checker.bat ile kontrol et - hash degismis olmali
 echo   3. Valorant'i kur (Vanguard yeniden yuklenecek)
 echo   4. Yeni hesapla giris yap
 echo.
-echo   [*] Kernel driver manual map ile yuklendi - Secure Boot/test-signing GEREKMEZ
-echo   [*] RTCore64.sys imzali MSI Afterburner driver uzerinden, iz birakmadan
+echo   KATMANLAR:
+echo   - Kernel: SMBIOS serial/UUID, volume serial, disk IOCTL
+echo   - Registry: SSD serial, MAC, MachineGuid, ProductId, EDID
+echo   - AMIDeWin: TPM, ek SMBIOS
 echo.
 
 echo   Simdi restart etmek ister misiniz?
