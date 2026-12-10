@@ -383,9 +383,8 @@ static ULONG64 GetKernelBase(void)
     if (!buffer) return 0;
 
     if (NtQSI(11, buffer, size, &size) == 0) {
-        /* first module is ntoskrnl */
         typedef struct {
-            ULONG NextOffset;
+            HANDLE Section;
             PVOID MappedBase;
             PVOID ImageBase;
             ULONG ImageSize;
@@ -394,16 +393,16 @@ static ULONG64 GetKernelBase(void)
             USHORT InitOrderIndex;
             USHORT LoadCount;
             USHORT OffsetToFileName;
-            CHAR FullPathName[256];
-        } SYSTEM_MODULE_ENTRY;
+            UCHAR FullPathName[256];
+        } RTL_PROCESS_MODULE_INFORMATION;
 
         typedef struct {
-            ULONG Count;
-            SYSTEM_MODULE_ENTRY Modules[1];
-        } SYSTEM_MODULE_INFO;
+            ULONG NumberOfModules;
+            RTL_PROCESS_MODULE_INFORMATION Modules[1];
+        } RTL_PROCESS_MODULES;
 
-        SYSTEM_MODULE_INFO *info = (SYSTEM_MODULE_INFO *)buffer;
-        if (info->Count > 0) {
+        RTL_PROCESS_MODULES *info = (RTL_PROCESS_MODULES *)buffer;
+        if (info->NumberOfModules > 0) {
             base = (ULONG64)info->Modules[0].ImageBase;
         }
     }
