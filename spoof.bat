@@ -43,35 +43,34 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0backup.ps1"
 echo.
 
 :: ============================================
-:: STEP 2 — KERNEL DRIVER INSTALL
+:: STEP 2 — KERNEL DRIVER (MANUAL MAP)
 :: ============================================
 echo ============================================
-echo   ADIM 2: KERNEL DRIVER KURULUYOR...
+echo   ADIM 2: KERNEL DRIVER (MANUAL MAP)...
 echo ============================================
-if exist "%~dp0hwidspoof.sys" (
-    echo   [*] Driver dosyasi bulundu, kaydediliyor...
-    sc create HwidSpoof type= kernel start= boot binPath= "%~dp0hwidspoof.sys" group= "PnP Filter" >nul 2>&1
-    if %errorlevel% equ 0 (
-        echo   [+] Driver servisi olusturuldu
+if exist "%~dp0mapper.exe" (
+    if exist "%~dp0hwidspoof.sys" (
+        if exist "%~dp0iqvw64e.sys" (
+            echo   [*] mapper.exe + hwidspoof.sys + iqvw64e.sys bulundu
+            echo   [*] Kernel'a mapleniyor (imzasiz, iz birakmaz^)...
+            "%~dp0mapper.exe" "%~dp0hwidspoof.sys"
+            if %errorlevel% equ 0 (
+                echo   [+] KERNEL DRIVER AKTIF — servis kaydi yok, disk izi yok
+            ) else (
+                echo   [!] Mapping basarisiz — registry spoof ile devam ediliyor
+            )
+        ) else (
+            echo   [!] iqvw64e.sys bulunamadi — mapper calisamaz
+            echo   [!] iqvw64e.sys dosyasini bu klasore koyun
+        )
     ) else (
-        echo   [*] Driver servisi zaten var veya hata
+        echo   [!] hwidspoof.sys bulunamadi — once driver.c'yi derleyin
     )
-
-    :: register as disk lower filter
-    powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-        "$key='HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e967-e325-11ce-bfc1-08002be10318}'; " ^
-        "$v=Get-ItemProperty $key -Name LowerFilters -EA SilentlyContinue; " ^
-        "if($v.LowerFilters -notcontains 'HwidSpoof'){" ^
-        "$new=@($v.LowerFilters)+'HwidSpoof'; " ^
-        "Set-ItemProperty $key -Name LowerFilters -Value $new -Type MultiString; " ^
-        "Write-Host '  [+] LowerFilter kaydedildi'}" ^
-        "else{Write-Host '  [*] LowerFilter zaten kayitli'}"
-    echo.
 ) else (
-    echo   [!] hwidspoof.sys bulunamadi — kernel spoof atlanacak
-    echo   [!] Driver'i WDK ile derleyip bu klasore koyun
-    echo.
+    echo   [!] mapper.exe bulunamadi — once mapper.c'yi derleyin
+    echo   [!] Kernel spoof atlanacak, registry spoof ile devam
 )
+echo.
 
 :: ============================================
 :: STEP 3 — REGISTRY-LEVEL SPOOF (backup layer)
@@ -131,8 +130,8 @@ echo   2. checker.bat ile kontrol et — hash degismis olmali
 echo   3. Valorant'i kur (Vanguard yeniden yuklenecek)
 echo   4. Yeni hesapla giris yap
 echo.
-echo   [!] Secure Boot kapali olmali (test-signed driver icin)
-echo   [!] bcdedit /set testsigning on (bir kere calistir)
+echo   [*] Kernel driver manual map ile yuklendi — Secure Boot/test-signing GEREKMEZ
+echo   [*] iqvw64e.sys imzali Intel driver uzerinden, iz birakmadan
 echo.
 
 echo   Simdi restart etmek ister misiniz?
